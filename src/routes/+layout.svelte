@@ -1,0 +1,18 @@
+<script lang="ts">
+	import "../app.css";
+
+	import { ModeWatcher } from "mode-watcher";
+	import Header from "$components/Header.svelte";
+	import * as Tabs from "$lib/components/ui/tabs/index.js";
+
+	let { children } = $props();
+	let tab = $state<"join" | "launch">("join");
+</script>
+
+<ModeWatcher />
+
+<Tabs.Root bind:value={tab}>
+	<Header />
+	{@render children?.()}
+</Tabs.Root>
+
