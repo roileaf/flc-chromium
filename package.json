@@ -1,0 +1,24 @@
+{
+  "name": "flc-chromium",
+  "productName": "FLC Chromium",
+  "version": "8.0.0",
+  "description": "Foundry Lightweight Client on Electron (Chromium)",
+  "type": "module",
+  "main": "electron/main.mjs",
+  "license": "MIT",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "electron": "44.6.0",
+    "electron-builder": "26.0.12",
+    "vitest": "3.2.4"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "electron",
+      "esbuild",
+      "@tailwindcss/oxide"
+    ]
+  }
+}
