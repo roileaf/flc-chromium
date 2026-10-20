@@ -21,3 +21,12 @@ test("writeStore then readStore round-trips a server list", async () => {
   await writeStore(path.join(dir, "nested"), "servers.json", data);
   expect(await readStore(path.join(dir, "nested"), "servers.json")).toEqual(data);
 });
+
+test("overlapping writes to one file never corrupt it and the last one wins", async () => {
+	const long = { servers: Array.from({ length: 200 }, (_, i) => ({ id: `s${i}`, label: "Foundry server with a long name" })) };
+	const short = { servers: [{ id: "only" }] };
+	for (let i = 0; i < 25; i++) {
+		await Promise.all([writeStore(dir, "servers.json", long), writeStore(dir, "servers.json", short)]);
+		expect(await readStore(dir, "servers.json")).toEqual(short);
+	}
+});

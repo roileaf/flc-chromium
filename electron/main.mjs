@@ -6,6 +6,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isLocalHost } from "./certs.mjs";
+import { isLauncherUrl } from "./guard.mjs";
 import { NodeProcess } from "./launcher.mjs";
 import { FLC_FILES, migrateFromFlc } from "./migrate.mjs";
 import { readStore, writeStore } from "./store.mjs";
@@ -75,27 +76,37 @@ function menu() {
 	]);
 }
 
+// Every bridge call must come from FLC's own interface in the launcher window.
+function handle(channel, fn) {
+	ipcMain.handle(channel, (event, ...args) => {
+		const frameUrl = event.senderFrame?.url ?? "";
+		if (!launcher || event.sender !== launcher.webContents || !isLauncherUrl(frameUrl, devUrl))
+			throw new Error(`Refused ${channel} from ${frameUrl || "an unknown page"}`);
+		return fn(event, ...args);
+	});
+}
+
 function registerIpc() {
-	ipcMain.handle("store:get", (_e, file) => readStore(userDir(), storeFile(file)));
-	ipcMain.handle("store:set", (_e, file, data) => writeStore(userDir(), storeFile(file), data));
-	ipcMain.handle("foundry:open", (_e, url, title, incognito) => {
+	handle("store:get", (_e, file) => readStore(userDir(), storeFile(file)));
+	handle("store:set", (_e, file, data) => writeStore(userDir(), storeFile(file), data));
+	handle("foundry:open", (_e, url, title, incognito) => {
 		if (!isWebUrl(url)) throw new Error(`Not a web address: ${url}`);
 		return openFoundryWindow(url, String(title ?? ""), Boolean(incognito));
 	});
-	ipcMain.handle("dialog:open", async (_e, { directory = false, filters } = {}) => {
+	handle("dialog:open", async (_e, { directory = false, filters } = {}) => {
 		const r = await dialog.showOpenDialog(launcher, { properties: [directory ? "openDirectory" : "openFile"], filters });
 		return r.canceled ? null : (r.filePaths[0] ?? null);
 	});
-	ipcMain.handle("dialog:save", async (_e, { defaultPath, filters } = {}) => {
+	handle("dialog:save", async (_e, { defaultPath, filters } = {}) => {
 		const r = await dialog.showSaveDialog(launcher, { defaultPath, filters });
 		return r.canceled ? null : (r.filePath ?? null);
 	});
-	ipcMain.handle("files:read", (_e, file) => readFile(file, "utf8"));
-	ipcMain.handle("files:write", (_e, file, contents) => writeFile(file, contents, "utf8"));
-	ipcMain.handle("node:start", (_e, server) => nodeProcess.start(server));
-	ipcMain.handle("node:stop", () => nodeProcess.stop());
-	ipcMain.handle("app:version", () => app.getVersion());
-	ipcMain.handle("shell:openExternal", (_e, url) => {
+	handle("files:read", (_e, file) => readFile(file, "utf8"));
+	handle("files:write", (_e, file, contents) => writeFile(file, contents, "utf8"));
+	handle("node:start", (_e, server) => nodeProcess.start(server));
+	handle("node:stop", () => nodeProcess.stop());
+	handle("app:version", () => app.getVersion());
+	handle("shell:openExternal", (_e, url) => {
 		if (isWebUrl(url)) return shell.openExternal(url);
 	});
 }
@@ -117,6 +128,10 @@ function createLauncher() {
 		}
 	});
 	launcher.on("page-title-updated", (event) => event.preventDefault());
+	// A link or file dropped onto the window must not replace FLC's interface (and inherit the bridge).
+	launcher.webContents.on("will-navigate", (event, url) => {
+		if (!isLauncherUrl(url, devUrl)) event.preventDefault();
+	});
 	launcher.webContents.setWindowOpenHandler(({ url }) => {
 		if (isWebUrl(url)) void shell.openExternal(url);
 		return { action: "deny" };
