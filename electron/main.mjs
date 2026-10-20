@@ -1,0 +1,147 @@
+// FLC Chromium: FLC's interface and Foundry windows on Electron (Chromium) instead of Tauri (WebView2).
+import electron from "electron";
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { isLocalHost } from "./certs.mjs";
+import { NodeProcess } from "./launcher.mjs";
+import { FLC_FILES, migrateFromFlc } from "./migrate.mjs";
+import { readStore, writeStore } from "./store.mjs";
+import { openFoundryWindow, toggleFoundryFullscreen } from "./windows.mjs";
+
+const { app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, shell } = electron;
+const here = path.dirname(fileURLToPath(import.meta.url));
+const buildDir = path.join(here, "..", "build");
+const devUrl = process.env.ELECTRON_DEV_URL;
+
+app.setName("FLC Chromium");
+// FLC's WebView2 flags, in Chromium form.
+app.commandLine.appendSwitch("force_high_performance_gpu");
+app.commandLine.appendSwitch("allow-running-insecure-content");
+protocol.registerSchemesAsPrivileged([
+	{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }
+]);
+
+let launcher = null;
+const isWebUrl = (url) => {
+	try {
+		return ["http:", "https:"].includes(new URL(url).protocol);
+	} catch {
+		return false;
+	}
+};
+const storeFile = (file) => {
+	if (!FLC_FILES.includes(file)) throw new Error(`Unknown store: ${file}`);
+	return file;
+};
+const userDir = () => app.getPath("userData");
+
+const nodeProcess = new NodeProcess({
+	spawn,
+	onEvent: (event) => {
+		if (launcher && !launcher.isDestroyed()) launcher.webContents.send("node:event", event);
+	}
+});
+
+// The built interface, served as app://flc/ so its absolute /_app/ paths resolve.
+function serveBuild() {
+	protocol.handle("app", (request) => {
+		const rel = decodeURIComponent(new URL(request.url).pathname).replace(/^\/+/, "");
+		let file = path.normalize(path.join(buildDir, rel));
+		if (rel === "" || !file.startsWith(buildDir) || !existsSync(file)) file = path.join(buildDir, "index.html");
+		return net.fetch(pathToFileURL(file).toString());
+	});
+}
+
+// Hidden menu bar; its accelerators are the hotkeys FLC lists.
+function menu() {
+	return Menu.buildFromTemplate([
+		{
+			label: "View",
+			submenu: [
+				{ role: "zoomIn" },
+				{ role: "zoomIn", accelerator: "CommandOrControl+=", visible: false },
+				{ role: "zoomOut" },
+				{ role: "resetZoom" },
+				{ type: "separator" },
+				{ label: "Toggle Fullscreen", accelerator: "CommandOrControl+F11", click: toggleFoundryFullscreen },
+				{ role: "toggleDevTools" },
+				{ role: "toggleDevTools", accelerator: "F12", visible: false },
+				{ role: "reload" }
+			]
+		}
+	]);
+}
+
+function registerIpc() {
+	ipcMain.handle("store:get", (_e, file) => readStore(userDir(), storeFile(file)));
+	ipcMain.handle("store:set", (_e, file, data) => writeStore(userDir(), storeFile(file), data));
+	ipcMain.handle("foundry:open", (_e, url, title, incognito) => {
+		if (!isWebUrl(url)) throw new Error(`Not a web address: ${url}`);
+		return openFoundryWindow(url, String(title ?? ""), Boolean(incognito));
+	});
+	ipcMain.handle("dialog:open", async (_e, { directory = false, filters } = {}) => {
+		const r = await dialog.showOpenDialog(launcher, { properties: [directory ? "openDirectory" : "openFile"], filters });
+		return r.canceled ? null : (r.filePaths[0] ?? null);
+	});
+	ipcMain.handle("dialog:save", async (_e, { defaultPath, filters } = {}) => {
+		const r = await dialog.showSaveDialog(launcher, { defaultPath, filters });
+		return r.canceled ? null : (r.filePath ?? null);
+	});
+	ipcMain.handle("files:read", (_e, file) => readFile(file, "utf8"));
+	ipcMain.handle("files:write", (_e, file, contents) => writeFile(file, contents, "utf8"));
+	ipcMain.handle("node:start", (_e, server) => nodeProcess.start(server));
+	ipcMain.handle("node:stop", () => nodeProcess.stop());
+	ipcMain.handle("app:version", () => app.getVersion());
+	ipcMain.handle("shell:openExternal", (_e, url) => {
+		if (isWebUrl(url)) return shell.openExternal(url);
+	});
+}
+
+function createLauncher() {
+	launcher = new BrowserWindow({
+		title: "FLC Chromium",
+		width: 800,
+		height: 650,
+		minWidth: 800,
+		minHeight: 650,
+		center: true,
+		autoHideMenuBar: true,
+		webPreferences: {
+			preload: path.join(here, "preload.cjs"),
+			contextIsolation: true,
+			sandbox: true,
+			nodeIntegration: false
+		}
+	});
+	launcher.on("page-title-updated", (event) => event.preventDefault());
+	launcher.webContents.setWindowOpenHandler(({ url }) => {
+		if (isWebUrl(url)) void shell.openExternal(url);
+		return { action: "deny" };
+	});
+	launcher.on("closed", () => {
+		launcher = null;
+	});
+	void launcher.loadURL(devUrl || "app://flc/");
+}
+
+// A local Foundry server's self-signed certificate is accepted; any other bad certificate is refused.
+app.on("certificate-error", (event, _wc, url, _error, _cert, callback) => {
+	event.preventDefault();
+	callback(isLocalHost(url));
+});
+
+app.whenReady().then(async () => {
+	await migrateFromFlc({ flcDir: path.join(app.getPath("appData"), "com.phenomen.flc"), userDir: userDir() }).catch(
+		(e) => console.error("FLC import failed:", e)
+	);
+	serveBuild();
+	Menu.setApplicationMenu(menu());
+	registerIpc();
+	createLauncher();
+});
+
+app.on("before-quit", () => nodeProcess.dispose());
+app.on("window-all-closed", () => app.quit());
