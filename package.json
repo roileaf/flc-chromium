@@ -15,7 +15,8 @@
     "start": "pnpm build && electron .",
     "dev:app": "node tools/dev.mjs",
     "format": "prettier --write .",
-    "lint": "prettier --check . && eslint ."
+    "lint": "prettier --check . && eslint .",
+    "dist": "pnpm build && electron-builder --win dir"
   },
   "devDependencies": {
     "@eslint/compat": "2.1.0",
@@ -61,5 +62,23 @@
       "esbuild",
       "@tailwindcss/oxide"
     ]
+  },
+  "build": {
+    "appId": "local.flc-chromium",
+    "productName": "FLC Chromium",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**",
+      "!electron/__tests__/**",
+      "build/**",
+      "package.json"
+    ],
+    "win": {
+      "target": "dir",
+      "signAndEditExecutable": false
+    },
+    "npmRebuild": false
   }
 }
