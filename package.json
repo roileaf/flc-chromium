@@ -16,7 +16,8 @@
     "dev:app": "node tools/dev.mjs",
     "format": "prettier --write .",
     "lint": "prettier --check . && eslint .",
-    "dist": "pnpm build && electron-builder --win dir"
+    "dist": "pnpm build && electron-builder --win dir",
+    "release": "pnpm build && electron-builder --win zip --config.directories.output=release"
   },
   "devDependencies": {
     "@eslint/compat": "2.1.0",
@@ -42,6 +43,7 @@
     "prettier": "3.9.6",
     "prettier-plugin-svelte": "4.1.1",
     "prettier-plugin-tailwindcss": "0.8.1",
+    "rcedit": "5.0.2",
     "shadcn-svelte": "1.5.0",
     "svelte": "5.56.10",
     "svelte-check": "4.7.6",
@@ -79,6 +81,9 @@
       "target": "dir",
       "signAndEditExecutable": false
     },
-    "npmRebuild": false
-  }
+    "npmRebuild": false,
+    "afterPack": "tools/after-pack.cjs",
+    "artifactName": "FLC-Chromium-${version}-win-x64.${ext}"
+  },
+  "author": "Roi Horowitz"
 }

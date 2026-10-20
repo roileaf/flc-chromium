@@ -20,7 +20,15 @@ pnpm start       # build the interface and run the app
 pnpm dev:app     # interface dev server (port 1420) + app, with live reload of the interface
 pnpm test        # main-process unit tests
 pnpm dist        # Windows build in dist/win-unpacked
+pnpm release     # zip to share: release/FLC-Chromium-<version>-win-x64.zip
 ```
+
+## Sharing
+
+`pnpm release` makes a zip anyone on 64-bit Windows can unzip and run (`FLC Chromium.exe`), no
+install or admin rights. The exe is not code-signed, so Windows SmartScreen shows "Windows protected
+your PC" on first launch: **More info → Run anyway**. Each user's data stays in their own
+`%APPDATA%\FLC Chromium\`; on first launch it imports their FLC server list if FLC is installed.
 
 ## Credit
 
