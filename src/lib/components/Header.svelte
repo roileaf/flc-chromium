@@ -20,13 +20,15 @@
 				src="/logo.svg"
 				alt="FLC"
 				class="size-8" />
-			<h1 class="text-xl font-bold">FLC Chromium</h1>
+			<h1 class="text-xl font-bold">FLC</h1>
 
+			<!-- Chromium build: the badge tells it apart from FLC (WebView2); the version shows on hover. -->
 			{#await window.flc.app.version() then version}
 				<Badge
 					variant="outline"
-					class="font-mono">
-					{version}
+					class="font-mono whitespace-nowrap"
+					title={`FLC ${version} on Chromium`}>
+					Chromium
 				</Badge>
 			{/await}
 		</button>
