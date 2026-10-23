@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { isLocalHost } from "./certs.mjs";
 import { isLauncherUrl } from "./guard.mjs";
 import { NodeProcess } from "./launcher.mjs";
+import { menuTemplate } from "./menu.mjs";
 import { FLC_FILES, migrateFromFlc } from "./migrate.mjs";
 import { readStore, writeStore } from "./store.mjs";
 import { openFoundryWindow, toggleFoundryFullscreen } from "./windows.mjs";
@@ -56,25 +57,8 @@ function serveBuild() {
 	});
 }
 
-// Hidden menu bar; its accelerators are the hotkeys FLC lists.
-function menu() {
-	return Menu.buildFromTemplate([
-		{
-			label: "View",
-			submenu: [
-				{ role: "zoomIn" },
-				{ role: "zoomIn", accelerator: "CommandOrControl+=", visible: false },
-				{ role: "zoomOut" },
-				{ role: "resetZoom" },
-				{ type: "separator" },
-				{ label: "Toggle Fullscreen", accelerator: "CommandOrControl+F11", click: toggleFoundryFullscreen },
-				{ role: "toggleDevTools" },
-				{ role: "toggleDevTools", accelerator: "F12", visible: false },
-				{ role: "reload" }
-			]
-		}
-	]);
-}
+// Hidden menu bar; its accelerators are the app's hotkeys (see menu.mjs).
+const menu = () => Menu.buildFromTemplate(menuTemplate({ toggleFullscreen: toggleFoundryFullscreen }));
 
 // Every bridge call must come from FLC's own interface in the launcher window.
 function handle(channel, fn) {
