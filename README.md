@@ -1,7 +1,7 @@
 # FLC Chromium
 
 A personal build of [Foundry Lightweight Client (FLC)](https://github.com/phenomen/flc) by Phenomen,
-running Foundry VTT in Chromium (Electron 44.6.0, Chromium 152) instead of Edge WebView2 (Tauri).
+running Foundry VTT in Chromium (Electron 45.1.0, Chromium 156) instead of Edge WebView2 (Tauri).
 
 Same interface and features as FLC 8.0.0: server list with live status, import/export, a window per
 server (incognito sessions on request), Ctrl+F11 fullscreen, zoom keys, and the Node server launcher.

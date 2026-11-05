@@ -1,7 +1,7 @@
 {
   "name": "flc-chromium",
   "productName": "FLC Chromium",
-  "version": "8.0.0",
+  "version": "8.0.1",
   "description": "Foundry Lightweight Client on Electron (Chromium)",
   "type": "module",
   "main": "electron/main.mjs",
@@ -32,7 +32,7 @@
     "@tailwindcss/vite": "4.3.3",
     "bits-ui": "2.19.0",
     "clsx": "2.1.1",
-    "electron": "44.6.0",
+    "electron": "45.1.0",
     "electron-builder": "26.0.12",
     "eslint": "10.9.1",
     "eslint-config-prettier": "10.1.8",
