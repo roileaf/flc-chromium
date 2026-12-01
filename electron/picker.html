@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+		<title>Share your screen</title>
+		<style>
+			:root {
+				color-scheme: light dark;
+				--bg: #fafafa;
+				--fg: #18181b;
+				--muted: #71717a;
+				--card: #ffffff;
+				--border: #e4e4e7;
+				--primary: #ea580c;
+			}
+			@media (prefers-color-scheme: dark) {
+				:root {
+					--bg: #18181b;
+					--fg: #fafafa;
+					--muted: #a1a1aa;
+					--card: #27272a;
+					--border: #3f3f46;
+				}
+			}
+			* { box-sizing: border-box; }
+			body {
+				margin: 0;
+				background: var(--bg);
+				color: var(--fg);
+				font: 14px system-ui, sans-serif;
+				display: flex;
+				flex-direction: column;
+				height: 100vh;
+			}
+			header { padding: 16px 20px 8px; }
+			h1 { margin: 0; font-size: 16px; font-weight: 600; }
+			h2 { margin: 16px 20px 8px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+			main { flex: 1; overflow-y: auto; padding-bottom: 12px; }
+			.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; padding: 0 20px; }
+			button.source {
+				all: unset;
+				cursor: pointer;
+				border: 2px solid var(--border);
+				border-radius: 8px;
+				background: var(--card);
+				padding: 8px;
+				display: flex;
+				flex-direction: column;
+				gap: 6px;
+			}
+			button.source:hover, button.source:focus-visible { border-color: var(--primary); }
+			button.source[aria-pressed="true"] { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary); }
+			.source img { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #000; border-radius: 4px; }
+			.source span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+			footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--border); }
+			footer button { font: inherit; padding: 6px 16px; border-radius: 6px; border: 1px solid var(--border); background: var(--card); color: var(--fg); cursor: pointer; }
+			footer button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+			footer button:disabled { opacity: 0.5; cursor: default; }
+		</style>
+	</head>
+	<body>
+		<header><h1>Choose what to share</h1></header>
+		<main id="list"></main>
+		<footer>
+			<button type="button" id="cancel">Cancel</button>
+			<button type="button" id="share" class="primary" disabled>Share</button>
+		</footer>
+		<script>
+			let chosen = null;
+			const list = document.getElementById("list");
+			const share = document.getElementById("share");
+			const select = (id, el) => {
+				chosen = id;
+				for (const b of list.querySelectorAll("button.source")) b.setAttribute("aria-pressed", String(b === el));
+				share.disabled = false;
+			};
+			const section = (title, sources) => {
+				if (!sources.length) return;
+				const h = document.createElement("h2");
+				h.textContent = title;
+				const grid = document.createElement("div");
+				grid.className = "grid";
+				for (const s of sources) {
+					const b = document.createElement("button");
+					b.type = "button";
+					b.className = "source";
+					b.setAttribute("aria-pressed", "false");
+					const img = document.createElement("img");
+					img.src = s.thumbnail;
+					img.alt = "";
+					const name = document.createElement("span");
+					name.textContent = s.name;
+					name.title = s.name;
+					b.append(img, name);
+					b.addEventListener("click", () => select(s.id, b));
+					b.addEventListener("dblclick", () => window.picker.choose(s.id));
+					grid.append(b);
+				}
+				list.append(h, grid);
+			};
+			window.picker.sources().then((sources) => {
+				section("Screens", sources.filter((s) => s.screen));
+				section("Windows", sources.filter((s) => !s.screen));
+			});
+			share.addEventListener("click", () => chosen && window.picker.choose(chosen));
+			document.getElementById("cancel").addEventListener("click", () => window.picker.choose(null));
+			addEventListener("keydown", (e) => {
+				if (e.key === "Escape") window.picker.choose(null);
+				if (e.key === "Enter" && chosen) window.picker.choose(chosen);
+			});
+		</script>
+	</body>
+</html>

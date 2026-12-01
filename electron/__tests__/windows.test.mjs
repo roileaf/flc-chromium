@@ -19,3 +19,15 @@ test("foundry pages get no Node and no bridge", () => {
   expect(w).toMatchObject({ sandbox: true, contextIsolation: true, nodeIntegration: false });
   expect(w.preload).toBeUndefined();
 });
+
+test("foundry windows keep full speed when covered or unfocused", () => {
+  expect(foundryWindowOptions({ title: "A", incognito: false, seq: 1 }).webPreferences.backgroundThrottling).toBe(false);
+});
+
+test("a remembered window opens at its saved place and outer size", () => {
+  const bounds = { x: 10, y: 20, width: 1600, height: 900 };
+  const o = foundryWindowOptions({ title: "A", incognito: false, seq: 1, bounds });
+  expect(o).toMatchObject(bounds);
+  expect(o.useContentSize).toBe(false);
+  expect(o.center).toBeUndefined();
+});

@@ -11,7 +11,8 @@ import { NodeProcess } from "./launcher.mjs";
 import { menuTemplate } from "./menu.mjs";
 import { FLC_FILES, migrateFromFlc } from "./migrate.mjs";
 import { readStore, writeStore } from "./store.mjs";
-import { openFoundryWindow, toggleFoundryFullscreen } from "./windows.mjs";
+import { applySwitches } from "./switches.mjs";
+import { configureWindows, openFoundryWindow, toggleFoundryFullscreen } from "./windows.mjs";
 
 const { app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, shell } = electron;
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -19,9 +20,15 @@ const buildDir = path.join(here, "..", "build");
 const devUrl = process.env.ELECTRON_DEV_URL;
 
 app.setName("FLC Chromium");
-// FLC's WebView2 flags, in Chromium form.
-app.commandLine.appendSwitch("force_high_performance_gpu");
-app.commandLine.appendSwitch("allow-running-insecure-content");
+// A separate profile for testing next to the everyday copy (its own saved data and instance lock).
+if (process.env.FLC_USER_DATA) app.setPath("userData", process.env.FLC_USER_DATA);
+// One copy at a time: a second launch brings the first forward. Two copies would share the saved
+// Foundry login and overwrite each other's server lists.
+if (!app.requestSingleInstanceLock()) {
+	app.quit();
+	process.exit(0);
+}
+applySwitches(app.commandLine);
 protocol.registerSchemesAsPrivileged([
 	{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }
 ]);
@@ -132,10 +139,18 @@ app.on("certificate-error", (event, _wc, url, _error, _cert, callback) => {
 	callback(isLocalHost(url));
 });
 
+app.on("second-instance", () => {
+	if (!launcher) return createLauncher();
+	if (launcher.isMinimized()) launcher.restore();
+	launcher.show();
+	launcher.focus();
+});
+
 app.whenReady().then(async () => {
 	await migrateFromFlc({ flcDir: path.join(app.getPath("appData"), "com.phenomen.flc"), userDir: userDir() }).catch(
 		(e) => console.error("FLC import failed:", e)
 	);
+	configureWindows({ userDir: userDir() });
 	serveBuild();
 	Menu.setApplicationMenu(menu());
 	registerIpc();

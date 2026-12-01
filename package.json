@@ -17,7 +17,9 @@
     "format": "prettier --write .",
     "lint": "prettier --check . && eslint .",
     "dist": "pnpm build && electron-builder --win dir",
-    "release": "pnpm build && electron-builder --win zip --config.directories.output=release"
+    "release": "pnpm build && electron-builder --win zip --config.directories.output=release",
+    "installer": "pnpm build && electron-builder --win nsis --config.directories.output=release",
+    "sync-flc": "node tools/sync-flc.mjs"
   },
   "devDependencies": {
     "@eslint/compat": "2.1.1",
@@ -70,11 +72,23 @@
     ],
     "win": {
       "target": "dir",
-      "signAndEditExecutable": false
+      "signAndEditExecutable": false,
+      "icon": "app-icon.ico"
     },
     "npmRebuild": false,
     "afterPack": "tools/after-pack.cjs",
-    "artifactName": "FLC-Chromium-${version}-win-x64.${ext}"
+    "artifactName": "FLC-Chromium-${version}-win-x64.${ext}",
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "FLC Chromium",
+      "installerIcon": "app-icon.ico",
+      "uninstallerIcon": "app-icon.ico",
+      "artifactName": "FLC-Chromium-${version}-setup.${ext}"
+    }
   },
   "author": "Roi Horowitz",
   "imports": {
