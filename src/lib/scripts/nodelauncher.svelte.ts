@@ -1,4 +1,4 @@
-import type { Nodeserver } from "$scripts/nodeservers.svelte.js";
+import type { Nodeserver } from "#lib/scripts/nodeservers.svelte.js";
 
 
 const DEFAULT_PORT = 30000;

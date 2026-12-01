@@ -1,4 +1,4 @@
-import { incognito } from "$scripts/settings.svelte.js";
+import { incognito } from "#lib/scripts/settings.svelte.js";
 
 // Each call opens a new Foundry window (Electron main process); the id FLC passes is not needed.
 export async function openWebview(url: string, _id: string, title: string) {

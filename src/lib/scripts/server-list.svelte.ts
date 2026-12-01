@@ -1,8 +1,8 @@
 import { nanoid } from "nanoid";
 import * as z from "zod";
 
-import { ServerSchema, servers, type Server } from "$scripts/servers.svelte.js";
-import { NodeserverSchema, nodeservers, type Nodeserver } from "$scripts/nodeservers.svelte.js";
+import { ServerSchema, servers, type Server } from "#lib/scripts/servers.svelte.js";
+import { NodeserverSchema, nodeservers, type Nodeserver } from "#lib/scripts/nodeservers.svelte.js";
 
 export const ServerListSchema = z.object({
 	servers: z.array(ServerSchema),
