@@ -8,6 +8,9 @@ export const SWITCHES = [
 	["disable-renderer-backgrounding"],
 	["disable-background-timer-throttling"],
 	["disable-backgrounding-occluded-windows"]
+	// No --use-angle / SkiaGraphite: benchmarked on a 114-light Kingmaker map (RTX 5070 Ti, 165 Hz),
+	// ANGLE's default Direct3D 11 was best. D3D11on12: GPU 27% vs 16%, CPU +40%, slower frames;
+	// Vulkan: ~87 fps vs ~160; Graphite: same as default.
 	// No --max-old-space-size: a page's memory is capped at 4 GB by Chromium's pointer compression,
 	// and that is already the default (checked: jsHeapSizeLimit stays 4192 MB with 8192 asked).
 ];
