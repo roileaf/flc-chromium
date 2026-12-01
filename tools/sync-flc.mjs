@@ -5,7 +5,7 @@
 // three-way merge, so our bridge changes are kept and only a real clash is left as conflict markers.
 // It then lists what it cannot apply by itself: dependency changes and changes to FLC's Rust (Tauri)
 // side, which may need porting to electron/. On a clean merge it bumps the version, tests and builds.
-import { execFileSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -17,7 +17,7 @@ const upstream = JSON.parse(await readFile(upstreamFile, "utf8"));
 const run = (cmd, args, opts = {}) =>
 	execFileSync(cmd, args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], ...opts });
 const git = (args, opts) => run("git", args, opts);
-const sh = (cmd, args) => execFileSync(cmd, args, { cwd: root, stdio: "inherit", shell: true });
+const sh = (command) => execSync(command, { cwd: root, stdio: "inherit" });
 
 async function latestTag() {
 	const res = await fetch(`https://api.github.com/repos/${upstream.repo}/releases/latest`, {
@@ -33,7 +33,8 @@ async function download(tag, dir) {
 	const archive = `${dir}.tgz`;
 	await writeFile(archive, Buffer.from(await res.arrayBuffer()));
 	await mkdir(dir);
-	run("tar", ["-xzf", archive, "-C", dir, "--strip-components=1"]);
+	// Relative paths: Git's GNU tar reads "C:\..." as a remote host.
+	run("tar", ["-xzf", path.basename(archive), "-C", path.basename(dir), "--strip-components=1"], { cwd: path.dirname(dir) });
 }
 
 if (git(["status", "--porcelain", "--", ...upstream.paths]).trim())
@@ -115,8 +116,8 @@ try {
 		const ownPkg = await readFile(ownPkgFile, "utf8");
 		await writeFile(ownPkgFile, ownPkg.replace(/"version": "[^"]+"/, `"version": "${version}"`));
 		console.log(`\nMerged cleanly. Version set to ${version}. Testing and building...`);
-		sh("pnpm", ["test"]);
-		sh("pnpm", ["build"]);
+		sh("pnpm test");
+		sh("pnpm build");
 		console.log("\nDone. Review `git diff`, then `pnpm dist` / `pnpm installer` with the app closed.");
 	}
 } finally {

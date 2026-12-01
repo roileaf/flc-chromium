@@ -1,6 +1,12 @@
 {
   "repo": "phenomen/flc",
-  "tag": "flc-v9.0.4",
-  "paths": ["src", "static"],
-  "removed": ["src/lib/components/Updater.svelte", "src/lib/scripts/shortcuts.svelte.ts"]
+  "tag": "flc-v9.0.7",
+  "paths": [
+    "src",
+    "static"
+  ],
+  "removed": [
+    "src/lib/components/Updater.svelte",
+    "src/lib/scripts/shortcuts.svelte.ts"
+  ]
 }
