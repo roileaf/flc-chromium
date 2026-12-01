@@ -1,7 +1,7 @@
 // FLC Chromium: FLC's interface and Foundry windows on Electron (Chromium) instead of Tauri (WebView2).
 import electron from "electron";
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { appendFileSync, existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -67,13 +67,28 @@ function serveBuild() {
 // Hidden menu bar; its accelerators are the app's hotkeys (see menu.mjs).
 const menu = () => Menu.buildFromTemplate(menuTemplate({ toggleFullscreen: toggleFoundryFullscreen }));
 
+// Failures of bridge calls (a server list that would not save) go to flc.log in the data folder.
+function logError(channel, error) {
+	try {
+		appendFileSync(path.join(userDir(), "flc.log"), `${new Date().toISOString()} ${channel}: ${error?.stack ?? error}
+`);
+	} catch {
+		/* nowhere left to report it */
+	}
+}
+
 // Every bridge call must come from FLC's own interface in the launcher window.
 function handle(channel, fn) {
-	ipcMain.handle(channel, (event, ...args) => {
-		const frameUrl = event.senderFrame?.url ?? "";
-		if (!launcher || event.sender !== launcher.webContents || !isLauncherUrl(frameUrl, devUrl))
-			throw new Error(`Refused ${channel} from ${frameUrl || "an unknown page"}`);
-		return fn(event, ...args);
+	ipcMain.handle(channel, async (event, ...args) => {
+		try {
+			const frameUrl = event.senderFrame?.url ?? "";
+			if (!launcher || event.sender !== launcher.webContents || !isLauncherUrl(frameUrl, devUrl))
+				throw new Error(`Refused ${channel} from ${frameUrl || "an unknown page"}`);
+			return await fn(event, ...args);
+		} catch (error) {
+			logError(channel, error);
+			throw error;
+		}
 	});
 }
 

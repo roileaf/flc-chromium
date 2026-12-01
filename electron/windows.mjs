@@ -1,12 +1,13 @@
 // Foundry windows, as FLC opens them: one per click, sharing a saved session unless incognito.
 import electron from "electron";
 import { enableScreenShare } from "./capture.mjs";
+import { IncognitoPool, wipeSession } from "./incognito.mjs";
 import { allowPermission } from "./permissions.mjs";
 import { popupAction } from "./popups.mjs";
 import { readStore, writeStore } from "./store.mjs";
 import { captureState, restoreBounds, settledBounds, windowKey, WINDOW_STATE_FILE } from "./window-state.mjs";
 
-export function foundryWindowOptions({ title, incognito, seq, bounds = null }) {
+export function foundryWindowOptions({ title, partition = "persist:foundry", bounds = null }) {
 	return {
 		title: `Foundry VTT - ${title}`,
 		// FLC sizes the page area (inner size), not the frame: same page size in both clients.
@@ -23,8 +24,8 @@ export function foundryWindowOptions({ title, incognito, seq, bounds = null }) {
 		autoHideMenuBar: true,
 		backgroundColor: "#000000",
 		webPreferences: {
-			// A partition without "persist:" lives in memory only: each incognito window is a fresh browser.
-			partition: incognito ? `incognito-${seq}` : "persist:foundry",
+			// "persist:foundry" is the saved session; incognito windows get an in-memory one (incognito.mjs).
+			partition,
 			contextIsolation: true,
 			sandbox: true,
 			nodeIntegration: false,
@@ -37,7 +38,7 @@ export function foundryWindowOptions({ title, incognito, seq, bounds = null }) {
 }
 
 export const foundryWindows = new Set();
-let seq = 0;
+const incognitoPool = new IncognitoPool();
 let userDir = null;
 let states = null; // windows.json, loaded once
 
@@ -102,16 +103,40 @@ async function offerReload(win, reason) {
 	else win.close();
 }
 
+// An incognito session goes back to the pool once no window uses it (its pop-outs share it).
+function releaseWhenUnused(partition, session) {
+	const { BrowserWindow } = electron;
+	const users = BrowserWindow.getAllWindows().filter((w) => {
+		try {
+			return !w.isDestroyed() && w.webContents.session === session;
+		} catch {
+			return false; // a window mid-close
+		}
+	});
+	if (users.length) {
+		for (const w of users) w.once("closed", () => releaseWhenUnused(partition, session));
+		return;
+	}
+	wipeSession(session)
+		.then(() => incognitoPool.give(partition))
+		.catch((e) => console.error("Clearing an incognito session failed; not reusing it:", e));
+}
+
 export async function openFoundryWindow(url, title, incognito) {
 	const { BrowserWindow, screen } = electron;
 	const key = windowKey(url);
 	const saved = (await loadStates())[key];
 	const bounds = restoreBounds(saved, screen.getAllDisplays().map((d) => d.workArea));
-	const win = new BrowserWindow(foundryWindowOptions({ title, incognito, seq: ++seq, bounds }));
-	configureSession(win.webContents.session);
+	const partition = incognito ? incognitoPool.take() : "persist:foundry";
+	const win = new BrowserWindow(foundryWindowOptions({ title, partition, bounds }));
+	const session = win.webContents.session;
+	configureSession(session);
 	foundryWindows.add(win);
 	win.on("close", () => saveState(key, win, bounds));
-	win.on("closed", () => foundryWindows.delete(win));
+	win.on("closed", () => {
+		foundryWindows.delete(win);
+		if (incognito) releaseWhenUnused(partition, session);
+	});
 	// FLC keeps "Foundry VTT - <label>" whatever the page calls itself.
 	win.on("page-title-updated", (event) => event.preventDefault());
 	guardPage(win);

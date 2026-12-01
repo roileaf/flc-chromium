@@ -104,6 +104,12 @@ export class PersistedStore<T> {
 
 	set current(value: T) {
 		this.#value = value;
-		void this.#persist(value);
+		// FLC Chromium: a failed save used to vanish silently and the change was lost on restart.
+		this.#persist(value).catch((error) => {
+			console.error(`Saving ${this.#key} failed`, error);
+			alert(`FLC could not save your ${this.#key}. Your change is shown but not saved.
+
+${error}`);
+		});
 	}
 }
