@@ -92,7 +92,7 @@
     }
   },
   "author": "Roi Horowitz",
-  "repository": "github:roi007leaf/flc-chromium",
+  "repository": "github:roileaf/flc-chromium",
   "imports": {
     "#lib/*": "./src/lib/*"
   }

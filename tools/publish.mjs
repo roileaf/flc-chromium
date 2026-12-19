@@ -1,13 +1,13 @@
 // pnpm publish-release: builds the installer and zip, then publishes them as GitHub release v<version>
-// of roi007leaf/flc-chromium. Installed copies see it through the launcher's Update button.
-// Needs the GitHub CLI signed in (gh auth login). Close FLC Chromium first: the build rewrites dist/.
+// of roileaf/flc-chromium. Installed copies see it through the launcher's Update button.
+// Needs the GitHub CLI signed in (gh auth login). Builds into release/, so a running copy from dist/ can stay open.
 import { execFileSync, execSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 
 const pkg = JSON.parse(readFileSync("package.json", "utf8"));
 const upstream = JSON.parse(readFileSync("upstream.json", "utf8"));
 const tag = `v${pkg.version}`;
-const REPO = "roi007leaf/flc-chromium";
+const REPO = "roileaf/flc-chromium";
 const gh = (...args) => execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
 
 try {

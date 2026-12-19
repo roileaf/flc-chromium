@@ -5,7 +5,7 @@ import { createWriteStream } from "node:fs";
 import { rename, rm } from "node:fs/promises";
 import path from "node:path";
 
-export const UPDATE_REPO = "roi007leaf/flc-chromium";
+export const UPDATE_REPO = "roileaf/flc-chromium";
 export const LATEST_RELEASE_URL = `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`;
 // electron-builder's installer: /S installs over the existing copy without questions,
 // --force-run starts the app again when it is done.
