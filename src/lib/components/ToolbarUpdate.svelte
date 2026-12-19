@@ -1,22 +1,31 @@
 <script lang="ts">
 	import { onMount } from "svelte";
-	import { ArrowDownToLineIcon, TriangleAlertIcon } from "@lucide/svelte";
+	import { ArrowDownToLineIcon, CircleCheckIcon, LoaderCircleIcon, TriangleAlertIcon } from "@lucide/svelte";
 	import { Button } from "@ui-sdk/svelte/button";
 
 	import Tip from "#lib/components/ui/Tip.svelte";
 
-	// Shown only when a newer FLC Chromium is released. Checks at start and every six hours.
+	// "Up to date" until a newer FLC Chromium is released, then "Update". Checks at start and every
+	// six hours; clicking "Up to date" checks again. Hidden when run from source.
 	const CHECK_EVERY = 6 * 60 * 60 * 1000;
 
-	let update = $state<FlcUpdate | null>(null);
+	let info = $state<FlcUpdate | null>(null);
+	let checking = $state(false);
 	let progress = $state<number | null>(null);
 	let error = $state("");
 
+	const message = (e: unknown) =>
+		e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : String(e);
+
 	async function check() {
+		checking = true;
 		try {
-			update = await window.flc.update.check();
-		} catch {
-			/* offline or GitHub unreachable: try again at the next check */
+			info = await window.flc.update.check();
+			error = "";
+		} catch (e) {
+			error = message(e);
+		} finally {
+			checking = false;
 		}
 	}
 
@@ -27,7 +36,7 @@
 			await window.flc.update.install();
 		} catch (e) {
 			progress = null;
-			error = e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : String(e);
+			error = message(e);
 		}
 	}
 
@@ -41,36 +50,57 @@
 		};
 	});
 
+	const available = $derived(info?.status === "available" ? info : null);
+
+	const label = $derived(
+		error
+			? available
+				? "Update failed"
+				: "Could not check for updates"
+			: available
+				? `FLC Chromium ${available.version} is available`
+				: `FLC Chromium ${info?.version ?? ""} is the latest version`
+	);
 	const description = $derived(
 		error
 			? `${error} Click to try again.`
-			: update?.installed
-				? "FLC closes, installs the new version and opens again. Open Foundry windows close too."
-				: "Installs FLC Chromium on this PC (replacing this unzipped copy for updates) and opens it. Open Foundry windows close too."
+			: available
+				? available.installed
+					? "FLC closes, installs the new version and opens again. Open Foundry windows close too."
+					: "Installs FLC Chromium on this PC (replacing this unzipped copy for updates) and opens it. Open Foundry windows close too."
+				: "Checks again every six hours. Click to check now."
 	);
 </script>
 
-{#if update}
+{#if info?.status !== "off" && (info || error)}
 	<Tip
-		label={error ? "Update failed" : `FLC Chromium ${update.version} is available`}
+		{label}
 		{description}>
 		{#snippet children(props)}
 			<Button
 				{...props}
-				data-variant="solid"
+				data-variant={available ? "solid" : "ghost"}
 				data-size="sm"
 				class="update"
-				disabled={progress !== null}
-				onclick={install}>
+				disabled={progress !== null || checking}
+				onclick={available ? install : check}>
 				{#if error}
 					<TriangleAlertIcon aria-hidden="true" />
-					Retry update
+					{available ? "Retry update" : "Can't check"}
 				{:else if progress !== null}
 					<ArrowDownToLineIcon aria-hidden="true" />
 					{progress < 1 ? `Downloading ${Math.round(progress * 100)}%` : "Installing…"}
-				{:else}
+				{:else if available}
 					<ArrowDownToLineIcon aria-hidden="true" />
 					Update
+				{:else if checking}
+					<LoaderCircleIcon
+						class="spin"
+						aria-hidden="true" />
+					Checking…
+				{:else}
+					<CircleCheckIcon aria-hidden="true" />
+					Up to date
 				{/if}
 			</Button>
 		{/snippet}
@@ -84,8 +114,22 @@
 		font-variant-numeric: tabular-nums;
 	}
 
+	:global(.update[data-slot="button"][data-variant="ghost"]) {
+		color: var(--muted-foreground);
+	}
+
 	:global(.update[data-slot="button"] svg) {
 		width: 0.95rem;
 		height: 0.95rem;
+	}
+
+	:global(.update .spin) {
+		animation: update-spin 1s linear infinite;
+	}
+
+	@keyframes update-spin {
+		to {
+			transform: rotate(360deg);
+		}
 	}
 </style>

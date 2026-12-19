@@ -99,15 +99,17 @@ let pendingUpdate = null;
 // FLC_UPDATE_CURRENT=9.0.0 pretends to be an older version, to try the Update button from source.
 const currentVersion = () => process.env.FLC_UPDATE_CURRENT || app.getVersion();
 
+// "off" when run from source (nothing to update), "current" when no newer release exists.
 async function checkForUpdate() {
-	if (!app.isPackaged && !process.env.FLC_UPDATE_CURRENT) return null;
+	const current = { status: "current", version: currentVersion() };
+	if (!app.isPackaged && !process.env.FLC_UPDATE_CURRENT) return { status: "off", version: currentVersion() };
 	const response = await net.fetch(LATEST_RELEASE_URL, { headers: { Accept: "application/vnd.github+json" } });
-	if (response.status === 404) return null; // nothing released yet
+	if (response.status === 404) return current; // nothing released yet
 	if (!response.ok) throw new Error(`Update check failed: HTTP ${response.status}`);
 	pendingUpdate = pickUpdate(await response.json(), currentVersion());
-	if (!pendingUpdate) return null;
+	if (!pendingUpdate) return current;
 	const { version, notes } = pendingUpdate;
-	return { version, notes, installed: isInstalledCopy(process.execPath, existsSync) };
+	return { status: "available", version, notes, installed: isInstalledCopy(process.execPath, existsSync) };
 }
 
 async function installUpdate() {

@@ -22,6 +22,15 @@ test("version order compares each number, not the text", () => {
 	expect(isNewer("v9.0.9", "9.0.8")).toBe(true);
 });
 
+test("our own revisions (-r1, -r2) of one FLC version come after it and before the next", () => {
+	expect(isNewer("9.0.8-r1", "9.0.8")).toBe(true);
+	expect(isNewer("9.0.8-r2", "9.0.8-r1")).toBe(true);
+	expect(isNewer("9.0.8-r10", "9.0.8-r9")).toBe(true);
+	expect(isNewer("9.0.8", "9.0.8-r1")).toBe(false);
+	expect(isNewer("9.0.9", "9.0.8-r3")).toBe(true);
+	expect(isNewer("9.0.8-r3", "9.0.9")).toBe(false);
+});
+
 test("a newer release with an installer is an update", () => {
 	const u = pickUpdate(release("v9.0.9", [{ name: "FLC-Chromium-9.0.9-win-x64.zip" }, setup("9.0.9")]), "9.0.8");
 	expect(u).toEqual({ version: "9.0.9", notes: "notes", name: "FLC-Chromium-9.0.9-setup.exe", url: setup("9.0.9").browser_download_url, size: 3, sha256: null });

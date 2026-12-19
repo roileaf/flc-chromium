@@ -121,6 +121,14 @@
 		border-bottom: 0;
 	}
 
+	/* The keyboard-focus ring (shown again after Alt+Tab back to the window) sits inside the tab: the
+	   tab is as tall as the header, so a ring outside it was cut off at the top. */
+	.header :global([data-slot="tabs-tab"]:focus-visible) {
+		outline: 2px solid color-mix(in oklab, var(--primary) 60%, transparent);
+		outline-offset: -6px;
+		border-radius: calc(var(--radius) + 2px);
+	}
+
 	.header :global([data-slot="tabs-tab"][data-selected]) {
 		color: var(--foreground);
 	}

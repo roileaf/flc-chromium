@@ -11,7 +11,12 @@ export const LATEST_RELEASE_URL = `https://api.github.com/repos/${UPDATE_REPO}/r
 // --force-run starts the app again when it is done.
 export const INSTALL_ARGS = ["/S", "--force-run"];
 
-const parts = (v) => String(v).replace(/^v/, "").split(".").map((n) => parseInt(n, 10) || 0);
+// Versions follow FLC's (9.0.8); our own fixes between FLC releases are revisions: 9.0.8-r1, -r2…
+// The revision is compared as a last number, so 9.0.8 < 9.0.8-r1 < 9.0.8-r2 < 9.0.9.
+const parts = (v) => {
+	const [base, rev] = String(v).replace(/^v/, "").split("-r");
+	return [...base.split(".").map((n) => parseInt(n, 10) || 0).concat([0, 0, 0]).slice(0, 3), parseInt(rev, 10) || 0];
+};
 
 export function isNewer(candidate, current) {
 	const a = parts(candidate);

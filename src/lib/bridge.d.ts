@@ -1,7 +1,9 @@
 // window.flc: the Electron bridge (electron/preload.cjs) that replaces FLC's Tauri calls.
 type FlcFilter = { name: string; extensions: string[] };
 type FlcNodeEvent = { type: "stdout" | "stderr" | "close" | "error"; data?: string };
-type FlcUpdate = { version: string; notes: string; installed: boolean };
+type FlcUpdate =
+	| { status: "off" | "current"; version: string }
+	| { status: "available"; version: string; notes: string; installed: boolean };
 type FlcNodeserver = {
 	id?: string;
 	label?: string;
@@ -30,7 +32,7 @@ interface FlcBridge {
 	};
 	app: { version(): Promise<string> };
 	update: {
-		check(): Promise<FlcUpdate | null>;
+		check(): Promise<FlcUpdate>;
 		install(): Promise<void>;
 		onProgress(cb: (progress: number) => void): () => void;
 	};
