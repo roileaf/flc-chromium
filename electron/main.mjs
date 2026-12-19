@@ -12,6 +12,7 @@ import { menuTemplate } from "./menu.mjs";
 import { FLC_FILES, migrateFromFlc } from "./migrate.mjs";
 import { readStore, writeStore } from "./store.mjs";
 import { applySwitches } from "./switches.mjs";
+import { INSTALL_ARGS, LATEST_RELEASE_URL, downloadUpdate, isInstalledCopy, pickUpdate } from "./updater.mjs";
 import { configureWindows, openFoundryWindow, toggleFoundryFullscreen } from "./windows.mjs";
 
 const { app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, shell } = electron;
@@ -28,7 +29,8 @@ if (!app.requestSingleInstanceLock()) {
 	app.quit();
 	process.exit(0);
 }
-applySwitches(app.commandLine);
+// FLC_NO_SWITCHES=1 starts without them, to measure what they change.
+if (!process.env.FLC_NO_SWITCHES) applySwitches(app.commandLine);
 protocol.registerSchemesAsPrivileged([
 	{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }
 ]);
@@ -92,6 +94,32 @@ function handle(channel, fn) {
 	});
 }
 
+// The update the last check found. Install only ever uses this, never an address from the page.
+let pendingUpdate = null;
+// FLC_UPDATE_CURRENT=9.0.0 pretends to be an older version, to try the Update button from source.
+const currentVersion = () => process.env.FLC_UPDATE_CURRENT || app.getVersion();
+
+async function checkForUpdate() {
+	if (!app.isPackaged && !process.env.FLC_UPDATE_CURRENT) return null;
+	const response = await net.fetch(LATEST_RELEASE_URL, { headers: { Accept: "application/vnd.github+json" } });
+	if (response.status === 404) return null; // nothing released yet
+	if (!response.ok) throw new Error(`Update check failed: HTTP ${response.status}`);
+	pendingUpdate = pickUpdate(await response.json(), currentVersion());
+	if (!pendingUpdate) return null;
+	const { version, notes } = pendingUpdate;
+	return { version, notes, installed: isInstalledCopy(process.execPath, existsSync) };
+}
+
+async function installUpdate() {
+	if (!pendingUpdate) throw new Error("No update to install.");
+	const send = (progress) => {
+		if (launcher && !launcher.isDestroyed()) launcher.webContents.send("update:progress", progress);
+	};
+	const file = await downloadUpdate(pendingUpdate, app.getPath("temp"), { fetch: (url) => net.fetch(url), onProgress: send });
+	spawn(file, INSTALL_ARGS, { detached: true, stdio: "ignore" }).unref();
+	setTimeout(() => app.quit(), 300);
+}
+
 function registerIpc() {
 	handle("store:get", (_e, file) => readStore(userDir(), storeFile(file)));
 	handle("store:set", (_e, file, data) => writeStore(userDir(), storeFile(file), data));
@@ -112,6 +140,8 @@ function registerIpc() {
 	handle("node:start", (_e, server) => nodeProcess.start(server));
 	handle("node:stop", () => nodeProcess.stop());
 	handle("app:version", () => app.getVersion());
+	handle("update:check", () => checkForUpdate());
+	handle("update:install", () => installUpdate());
 	handle("shell:openExternal", (_e, url) => {
 		if (isWebUrl(url)) return shell.openExternal(url);
 	});

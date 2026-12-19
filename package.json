@@ -19,7 +19,8 @@
     "dist": "pnpm build && electron-builder --win dir",
     "release": "pnpm build && electron-builder --win zip --config.directories.output=release",
     "installer": "pnpm build && electron-builder --win nsis --config.directories.output=release",
-    "sync-flc": "node tools/sync-flc.mjs"
+    "sync-flc": "node tools/sync-flc.mjs",
+    "publish-release": "node tools/publish.mjs"
   },
   "devDependencies": {
     "@eslint/compat": "2.1.1",
@@ -91,6 +92,7 @@
     }
   },
   "author": "Roi Horowitz",
+  "repository": "github:roi007leaf/flc-chromium",
   "imports": {
     "#lib/*": "./src/lib/*"
   }

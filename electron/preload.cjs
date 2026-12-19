@@ -25,5 +25,14 @@ contextBridge.exposeInMainWorld("flc", {
 		}
 	},
 	app: { version: () => ipcRenderer.invoke("app:version") },
+	update: {
+		check: () => ipcRenderer.invoke("update:check"),
+		install: () => ipcRenderer.invoke("update:install"),
+		onProgress: (cb) => {
+			const listener = (_e, progress) => cb(progress);
+			ipcRenderer.on("update:progress", listener);
+			return () => ipcRenderer.removeListener("update:progress", listener);
+		}
+	},
 	shell: { openExternal: (url) => ipcRenderer.invoke("shell:openExternal", url) }
 });

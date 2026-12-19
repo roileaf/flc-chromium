@@ -7,6 +7,7 @@
 	import ToolbarLightSwitch from "#lib/components/ToolbarLightSwitch.svelte";
 	import ToolbarHotkeys from "#lib/components/ToolbarHotkeys.svelte";
 	import ToolbarWebGL from "#lib/components/ToolbarWebGL.svelte";
+	import ToolbarUpdate from "#lib/components/ToolbarUpdate.svelte";
 </script>
 
 <header class="header">
@@ -43,6 +44,7 @@
 		</TabsList>
 
 		<div class="actions">
+			<ToolbarUpdate />
 			<ToolbarIncognito />
 			<ServerImportExport />
 			<ToolbarLightSwitch />
