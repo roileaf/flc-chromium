@@ -139,7 +139,7 @@
 		width: 0.5rem;
 		height: 0.5rem;
 		border-radius: 999px;
-		background: light-dark(#c9bfb2, #3a342e);
+		background: var(--indicator-idle);
 		transition:
 			background-color 180ms var(--ease-out),
 			box-shadow 180ms var(--ease-out);
@@ -203,7 +203,7 @@
 	}
 
 	.launcher :global(.console [data-slot="scroll-area-thumb"]) {
-		background: #3a342e;
+		background: var(--console-thumb);
 	}
 
 	pre {
